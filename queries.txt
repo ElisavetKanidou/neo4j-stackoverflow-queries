@@ -1,0 +1,81 @@
+1. Βρείτε τις ερωτήσεις που έχουν tag και “cypher” και “indexing”. Εμφανίστε tags και ερωτήσεις. Find the questions that have tag both “cypher” and “indexing”. Show the tags and questions. (5 nodes) 
+
+MATCH (q:Question)-[:TAGGED]->(t1:Tag {name: "cypher"}),
+      (q)-[:TAGGED]->(t2:Tag {name: "indexing"})
+RETURN q, t1, t2
+
+2. Βρείτε τους χρήστες που έχουν κάνει ερώτηση που δεν έχει καμία απάντηση αλλά έχουν σχόλια. Εμφανίστε τα display name των χρηστών. Find the users that have questions that have not been answered but have comments. Show user display names. (208 records) 
+
+MATCH (u:User)-[:ASKED]->(q:Question)
+WHERE NOT EXISTS((q)<-[:ANSWERED]-(:Answer))
+AND EXISTS((q)<-[:COMMENTED_ON]-(:Comment))
+RETURN DISTINCT u.display_name;
+
+3.Βρείτε τον χρήστη του οποίου οι ερωτήσεις έχουν χρησιμοποιήσει συνολικά τα περισσότερα διαφορετικά tags. Εμφανίστε το display name του χρήστη και το πλήθος των tags. Find the user whose questions have used in total the maximum number of different tags. Show the display name of the user and the number of tags (1 record) 
+
+MATCH (u:User)-[:ASKED]->(q:Question)-[:TAGGED]->(t:Tag)
+WITH u, collect(DISTINCT t.name) AS tags
+RETURN u.display_name AS user, size(tags) AS tagCount
+ORDER BY tagCount DESC
+LIMIT 1
+
+4. Βρείτε την ερώτηση με τα περισσότερα views (μεγαλύτερο view_count). Εμφανίστε τον κόμβο. Find the question with the most views (higher view_count). Show the node. (1 node). 
+
+MATCH (q:Question)
+RETURN q
+ORDER BY q.view_count DESC
+LIMIT 1
+
+5. Βρείτε τους χρήστες που ούτε έχουν απαντήσει, ούτε έχουν σχολιάσει δική τους ερώτηση. Εμφανίστε τα display name των χρηστών. Find the users that have neighter answered, nor commented on their own questions. Show the display name of the users. (811 records). 
+
+MATCH (u:User)-[:ASKED]->(q:Question)
+WHERE NOT EXISTS((u)-[:PROVIDED]->()-[:ANSWERED]->(q))
+AND NOT EXISTS((u)-[:COMMENTED]->()-[:COMMENTED_ON]->(q))
+RETURN DISTINCT u.display_name;
+
+
+
+6. Για τις ερωτήσεις που έχουν tags, oι ερωτήσεις που έχουν τουλάχιστον 10 σχόλια. Να εμφανιστεί ο τίτλος της ερώτησης, το πλήθος των σχολίων και λίστα με τα tags τους. For the questions that have tags, the ones that have at least 10 comments. Show the title of the question, the number of the comment and a list with their tags. (5 records) 
+
+MATCH (q:Question)-[:TAGGED]->(t:Tag)
+WITH q, collect(DISTINCT t.name) AS tags
+MATCH (q)<-[:COMMENTED_ON]-(c:Comment)
+WITH q.title AS title, count(c) AS comment_count, tags
+WHERE comment_count >= 10
+RETURN title, comment_count, tags
+
+7. Βρείτε ζεύγη από tags που εμφανίζονται μαζί σε πάνω από 10 ερωτήσεις. Εμφανίστε το ζεύγος των ονομάτων των tags και το πλήθος των εμφανίσεων τους διατεταγμένα σε φθίνουσα σειρά με βάση το πλήθος εμφανίσεων. Find pairs of tags that appear together in more than 10 questions. Show the pair of tag names and the number of their occurrences sorted in descending order based on the number of occurrences. (55 records) 
+
+MATCH (q:Question)-[:TAGGED]->(t1:Tag)
+MATCH (q)-[:TAGGED]->(t2:Tag)
+WHERE t1.name < t2.name
+WITH t1.name as tag1, t2.name as tag2, COUNT(q) as occurrences
+WHERE occurrences > 10
+RETURN tag1, tag2, occurrences
+ORDER BY occurrences DESC;
+
+8. Βρείτε τα μονοπάτια μεταξύ όλων των σχολίων που έχουν σκορ μεγαλύτερο απο 1 με μήκος το πολύ 5. Εμφανίστε τα μονοπάτια. Find the paths between all the comments that have score greater than 1 with length at most 5. Show the paths. (34 nodes) 
+
+MATCH p = (c1:Comment)-[*..5]-(c2:Comment)
+WHERE c1.score > 1 AND c2.score > 1 AND c1 <> c2
+RETURN p;
+
+9. Βρείτε το συντομότερο μονοπάτι μεταξύ των tags που περιέχουν τη λέξη neo4j αλλά δεν ειναι “neo4j”. Εμφανίστε ζεύγη tag names και το μήκος του μονοπατιού που τα ενώνει. Find the shortest path between the tags that contain the word “neo4j” but are not equal to “neo4j’. Show pairs of tag names with the length of the path that connects them. (136 records) 
+
+MATCH (t1:Tag), (t2:Tag)
+WHERE t1.name CONTAINS "neo4j" AND t1.name <> "neo4j"
+AND t2.name CONTAINS "neo4j" AND t2.name <> "neo4j"
+AND t1.name < t2.name
+WITH t1, t2
+MATCH p = shortestPath((t1)-[*..10]-(t2))
+RETURN t1.name, t2.name, LENGTH(p) as path_length;
+
+
+10. Βρείτε τους χρήστες που και έχουν ρωτήσει κάτι, και έχουν απαντήσει σε κάτι και έχουν σχολιάσει κάτι. Εμφανίστε το display_name του χρήστη. Find the users that have asked something, have provided an answer to something and have commented something. Show the display_name of the users (66 records). 
+
+MATCH (u:User)
+WHERE EXISTS((u)-[:ASKED]->(:Question))
+AND EXISTS((u)-[:PROVIDED]->(:Answer))
+AND EXISTS((u)-[:COMMENTED]->(:Comment))
+RETURN u.display_name;
+
